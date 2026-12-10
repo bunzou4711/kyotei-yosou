@@ -674,12 +674,14 @@ html+='<section class="card" id="ticketCard">';
 html+='<h2><span class="step">4</span>おすすめ買い目</h2>';
 html+='<div class="budget-row"><label for="budgetInput">予算（合計）</label><div class="budget-input"><input id="budgetInput" type="number" inputmode="numeric" min="100" step="100" value="3000"><span>円</span></div></div>';
 html+='<div class="chips" id="budgetChips">'
-+[1000,2000,3000,5000,10000].map(function(v){return '<button type="button" class="chip" data-v="'+v+'" aria-pressed="'+(v===3000)+'">'+v.toLocaleString()+'円</button>';}).join("")
++[100,500,1000,2000,3000,5000,10000].map(function(v){return '<button type="button" class="chip" data-v="'+v+'" aria-pressed="'+(v===3000)+'">'+v.toLocaleString()+'円</button>';}).join("")
 +'</div>';
 html+='<div id="ticketArea"></div>';
 html+='<div class="total-line"><span>合計</span><b id="ticketTotal">―</b></div>';
 html+='<p class="note" id="ticketNote"></p>';
 html+='<button class="btn sub" id="copyBtn" type="button">買い目をコピーする</button> <span class="note" id="copyMsg" role="status"></span>';
+html+='<p style="margin-top:14px"><a class="btn" href="https://spweb.brtb.jp" target="_blank" rel="noopener">公式サイトで投票する</a></p>';
+html+='<p class="note">舟券は1点100円から買えます。購入は公式のテレボートで行います。買い目をコピーして、公式サイトで入力してください。</p>';
 html+='</section>';
 
 resultArea.innerHTML=html;
