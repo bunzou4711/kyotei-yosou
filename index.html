@@ -281,6 +281,56 @@
     データ：BoatRace Open API（出走表・直前情報）を利用しています。<br>
     このページは予想の参考用です。舟券の購入は自己責任でお願いします。
   </footer>
+
+  <section class="card" id="recordCard">
+    <h2><span class="step">5</span>結果の記録と集計</h2>
+    <p class="note">レースの結果（1着・2着・3着）を記録すると、自動で集計します。記録はこの携帯の中に保存されます。</p>
+    <div class="rec-row"><label>日付</label><input type="date" id="recDate"></div>
+    <div class="rec-row"><label>場</label><select id="recStadium"></select></div>
+    <div class="rec-row"><label>レース</label><select id="recRace"></select></div>
+    <div class="rec-place"><span class="rec-lab">1着</span><div class="boat-picker" data-place="first"></div></div>
+    <div class="rec-place"><span class="rec-lab">2着</span><div class="boat-picker" data-place="second"></div></div>
+    <div class="rec-place"><span class="rec-lab">3着</span><div class="boat-picker" data-place="third"></div></div>
+    <button class="btn" id="recSaveBtn" type="button">結果を保存する</button>
+    <p class="note" id="recMsg" role="status"></p>
+    <h3 class="rec-h">艇番ごとの集計</h3>
+    <div class="rec-filter"><label>場</label><select id="tallyStadium"></select></div>
+    <div id="tallyArea"></div>
+    <h3 class="rec-h">3連単の組み合わせ（多い順）</h3>
+    <div id="comboArea"></div>
+    <h3 class="rec-h">記録一覧</h3>
+    <div id="recList"></div>
+    <div class="rec-io">
+      <button class="btn sub" id="recExportBtn" type="button">記録を書き出す</button>
+      <label class="btn sub rec-import">記録を読み込む<input type="file" id="recImportFile" accept=".json,application/json" hidden></label>
+    </div>
+    <p class="note">書き出したファイルは、機種変更や万一の時の控えです。</p>
+  </section>
+  <style>
+    .rec-row{display:flex;align-items:center;gap:10px;margin:8px 0}
+    .rec-row label{width:52px;font-weight:600}
+    .rec-row input,.rec-row select,.rec-filter select{flex:1;padding:10px;font-size:16px;border:1px solid #b9cdd4;border-radius:8px;background:#fff;color:#132530}
+    .rec-place{display:flex;align-items:center;gap:10px;margin:8px 0}
+    .rec-lab{width:52px;font-weight:600}
+    .boat-picker{display:flex;gap:6px;flex:1}
+    .boat-btn{flex:1;padding:10px 0;font-size:17px;font-weight:700;border:2px solid #b9cdd4;border-radius:8px;background:#fff;color:#132530}
+    .boat-btn.b1{background:#fff}.boat-btn.b2{background:#222;color:#fff}.boat-btn.b3{background:#d92b2b;color:#fff}
+    .boat-btn.b4{background:#2266cc;color:#fff}.boat-btn.b5{background:#f5c400;color:#132530}.boat-btn.b6{background:#1d9e4b;color:#fff}
+    .boat-btn[aria-pressed="true"]{outline:3px solid #f06423;outline-offset:1px}
+    .boat-btn[disabled]{opacity:.25}
+    .rec-h{margin:20px 0 8px;font-size:17px}
+    .rec-filter{display:flex;align-items:center;gap:10px;margin:8px 0}
+    .rec-filter label{font-weight:600}
+    table.tally{width:100%;border-collapse:collapse;font-size:15px}
+    table.tally th,table.tally td{border:1px solid #cfdde2;padding:6px 4px;text-align:center}
+    table.tally th{background:#e3edf1}
+    .boat-chip{display:inline-block;min-width:24px;padding:2px 0;border-radius:5px;font-weight:700;border:1px solid #b9cdd4}
+    .rec-item{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:8px 4px;border-bottom:1px solid #e3edf1;font-size:15px}
+    .rec-del{padding:6px 10px;border:1px solid #b9cdd4;border-radius:8px;background:#fff;color:#a33}
+    .rec-io{display:flex;gap:10px;margin-top:16px;flex-wrap:wrap}
+    .rec-import{display:inline-flex;align-items:center;cursor:pointer}
+    .combo-row{display:flex;justify-content:space-between;padding:6px 4px;border-bottom:1px solid #e3edf1;font-size:15px}
+  </style>
 </main>
 <script>
 (function(){
@@ -712,6 +762,119 @@ navigator.clipboard.writeText(text).then(done).catch(fail);
 }
 
 loadAll();
+})();
+</script>
+
+<script>
+(function(){
+  var STADIUMS=['桐生','戸田','江戸川','平和島','多摩川','浜名湖','蒲郡','常滑','津','三国','びわこ','住之江','尼崎','鳴門','丸亀','児島','宮島','徳山','下関','若松','芦屋','福岡','唐津','大村'];
+  var KEY='kyoteiResultsV1';
+  var sel={first:0,second:0,third:0};
+  function $(id){return document.getElementById(id);}
+  function load(){ try{return JSON.parse(localStorage.getItem(KEY))||[];}catch(e){return [];} }
+  function saveAll(a){ localStorage.setItem(KEY, JSON.stringify(a)); }
+  function esc(s){return String(s).replace(/[&<>"]/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c];});}
+  function chip(n){return '<span class="boat-chip b'+n+'" style="'+(n===2?'background:#222;color:#fff;':n===3?'background:#d92b2b;color:#fff;':n===4?'background:#2266cc;color:#fff;':n===5?'background:#f5c400;':n===6?'background:#1d9e4b;color:#fff;':'background:#fff;')+'">'+n+'</span>';}
+  // 初期化
+  var today=new Date(); var iso=today.getFullYear()+'-'+('0'+(today.getMonth()+1)).slice(-2)+'-'+('0'+today.getDate()).slice(-2);
+  $('recDate').value=iso;
+  $('recStadium').innerHTML=STADIUMS.map(function(s){return '<option>'+s+'</option>';}).join('');
+  $('recRace').innerHTML=Array.from({length:12},function(_,i){return '<option value="'+(i+1)+'">'+(i+1)+'R</option>';}).join('');
+  $('tallyStadium').innerHTML='<option value="">全部の場</option>'+STADIUMS.map(function(s){return '<option>'+s+'</option>';}).join('');
+  document.querySelectorAll('.boat-picker').forEach(function(p){
+    var place=p.getAttribute('data-place');
+    p.innerHTML=[1,2,3,4,5,6].map(function(n){return '<button type="button" class="boat-btn b'+n+'" data-n="'+n+'" aria-pressed="false">'+n+'</button>';}).join('');
+    p.addEventListener('click',function(ev){
+      var b=ev.target.closest('.boat-btn'); if(!b||b.disabled) return;
+      var n=+b.getAttribute('data-n');
+      sel[place]= (sel[place]===n)?0:n;
+      renderPickers();
+    });
+  });
+  function renderPickers(){
+    document.querySelectorAll('.boat-picker').forEach(function(p){
+      var place=p.getAttribute('data-place');
+      p.querySelectorAll('.boat-btn').forEach(function(b){
+        var n=+b.getAttribute('data-n');
+        b.setAttribute('aria-pressed', sel[place]===n?'true':'false');
+        var usedElsewhere=['first','second','third'].some(function(k){return k!==place&&sel[k]===n;});
+        b.disabled=usedElsewhere;
+      });
+    });
+  }
+  $('recSaveBtn').addEventListener('click',function(){
+    if(!sel.first||!sel.second||!sel.third){ $('recMsg').textContent='1着・2着・3着を全部選んでください。'; return; }
+    var a=load();
+    var rec={date:$('recDate').value||iso, stadium:$('recStadium').value, race:+$('recRace').value, first:sel.first, second:sel.second, third:sel.third};
+    var dup=a.some(function(r){return r.date===rec.date&&r.stadium===rec.stadium&&r.race===rec.race;});
+    if(dup && !confirm('同じ日・同じ場・同じレースの記録があります。上書きしますか？')) return;
+    a=a.filter(function(r){return !(r.date===rec.date&&r.stadium===rec.stadium&&r.race===rec.race);});
+    a.push(rec); saveAll(a);
+    sel={first:0,second:0,third:0}; renderPickers();
+    $('recMsg').textContent='保存しました。';
+    renderAll();
+  });
+  $('tallyStadium').addEventListener('change',renderAll);
+  function renderAll(){
+    var a=load();
+    var f=$('tallyStadium').value;
+    var rows=a.filter(function(r){return !f||r.stadium===f;});
+    // 艇番集計
+    var t={}; for(var n=1;n<=6;n++) t[n]={f:0,s:0,t:0};
+    rows.forEach(function(r){ t[r.first].f++; t[r.second].s++; t[r.third].t++; });
+    var total=rows.length;
+    var h='<p class="note">対象は'+total+'レースです。</p>';
+    if(total){
+      h+='<table class="tally"><tr><th>艇番</th><th>1着</th><th>2着</th><th>3着</th><th>3着以内</th><th>3連対率</th></tr>';
+      for(var n2=1;n2<=6;n2++){ var w=t[n2]; var in3=w.f+w.s+w.t;
+        h+='<tr><td>'+chip(n2)+'</td><td>'+w.f+'</td><td>'+w.s+'</td><td>'+w.t+'</td><td>'+in3+'</td><td>'+(total?Math.round(in3/total*100):0)+'%</td></tr>'; }
+      h+='</table>';
+    }
+    $('tallyArea').innerHTML=h;
+    // 3連単組み合わせ
+    var c={}; rows.forEach(function(r){ var k=r.first+'-'+r.second+'-'+r.third; c[k]=(c[k]||0)+1; });
+    var list=Object.keys(c).map(function(k){return [k,c[k]];}).sort(function(x,y){return y[1]-x[1];}).slice(0,10);
+    $('comboArea').innerHTML= list.length? list.map(function(x){return '<div class="combo-row"><span>'+esc(x[0])+'</span><b>'+x[1]+'回</b></div>';}).join('') : '<p class="note">まだ記録がありません。</p>';
+    // 一覧
+    var sorted=a.slice().sort(function(x,y){ return (y.date+x.stadium).localeCompare(x.date+y.stadium) || y.race-x.race; });
+    $('recList').innerHTML= sorted.length? sorted.map(function(r){
+      var idx=a.indexOf(r);
+      return '<div class="rec-item"><span>'+esc(r.date)+' '+esc(r.stadium)+' '+r.race+'R　'+chip(r.first)+' → '+chip(r.second)+' → '+chip(r.third)+'</span><button type="button" class="rec-del" data-idx="'+idx+'">消す</button></div>';
+    }).join('') : '<p class="note">まだ記録がありません。</p>';
+    document.querySelectorAll('.rec-del').forEach(function(b){
+      b.addEventListener('click',function(){
+        if(!confirm('この記録を消しますか？')) return;
+        var a2=load(); a2.splice(+b.getAttribute('data-idx'),1); saveAll(a2); renderAll();
+      });
+    });
+  }
+  $('recExportBtn').addEventListener('click',function(){
+    var blob=new Blob([JSON.stringify(load(),null,1)],{type:'application/json'});
+    var url=URL.createObjectURL(blob);
+    var aEl=document.createElement('a'); aEl.href=url; aEl.download='競艇結果記録.json'; aEl.click();
+    setTimeout(function(){URL.revokeObjectURL(url);},2000);
+  });
+  $('recImportFile').addEventListener('change',function(ev){
+    var file=ev.target.files[0]; if(!file) return;
+    var rd=new FileReader();
+    rd.onload=function(){
+      try{
+        var data=JSON.parse(rd.result);
+        if(!Array.isArray(data)) throw 0;
+        var cur=load();
+        data.forEach(function(r){
+          if(r&&r.date&&r.stadium&&r.race&&r.first&&r.second&&r.third){
+            cur=cur.filter(function(x){return !(x.date===r.date&&x.stadium===r.stadium&&x.race===+r.race);});
+            cur.push({date:String(r.date),stadium:String(r.stadium),race:+r.race,first:+r.first,second:+r.second,third:+r.third});
+          }
+        });
+        saveAll(cur); renderAll(); $('recMsg').textContent='読み込みました。';
+      }catch(e){ $('recMsg').textContent='読み込めませんでした。ファイルを確認してください。'; }
+      ev.target.value='';
+    };
+    rd.readAsText(file);
+  });
+  renderPickers(); renderAll();
 })();
 </script>
 </body>
