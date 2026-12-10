@@ -298,6 +298,9 @@
     <div id="tallyArea"></div>
     <h3 class="rec-h">3連単の組み合わせ（多い順）</h3>
     <div id="comboArea"></div>
+    <h3 class="rec-h">予想の的中統計</h3>
+    <p class="note">アプリで予想を見たレースは、自動で記録されます。結果を記録すると、ここで照合します。</p>
+    <div id="predStatsArea"></div>
     <h3 class="rec-h">記録一覧</h3>
     <div id="recList"></div>
     <div class="rec-io">
@@ -612,6 +615,16 @@ var res=scoreRace(race);
 currentScored=res;
 currentTickets=buildTickets(res.scored);
 var stadiumName=STADIUMS[race.race_stadium_number]||"";
+try{
+  var pDate=new Intl.DateTimeFormat("en-CA",{timeZone:"Asia/Tokyo",year:"numeric",month:"2-digit",day:"2-digit"}).format(new Date());
+  var preds=[]; try{preds=JSON.parse(localStorage.getItem("kyoteiPredictionsV1"))||[];}catch(e){}
+  var tk={}; currentTickets.forEach(function(g){ tk[g.id]=g.combos.slice(); });
+  var prec={date:pDate, stadium:stadiumName, race:race.race_number,
+    ranked:res.scored.map(function(s){return s.boat.racer_boat_number;}), tickets:tk};
+  preds=preds.filter(function(p){return !(p.date===prec.date&&p.stadium===prec.stadium&&p.race===prec.race);});
+  preds.push(prec);
+  localStorage.setItem("kyoteiPredictionsV1", JSON.stringify(preds));
+}catch(e){}
 var html="";
 html+='<section class="card">';
 html+='<h2><span class="step">3</span>予想結果</h2>';
@@ -835,6 +848,35 @@ loadAll();
     var c={}; rows.forEach(function(r){ var k=r.first+'-'+r.second+'-'+r.third; c[k]=(c[k]||0)+1; });
     var list=Object.keys(c).map(function(k){return [k,c[k]];}).sort(function(x,y){return y[1]-x[1];}).slice(0,10);
     $('comboArea').innerHTML= list.length? list.map(function(x){return '<div class="combo-row"><span>'+esc(x[0])+'</span><b>'+x[1]+'回</b></div>';}).join('') : '<p class="note">まだ記録がありません。</p>';
+    // 予想との照合
+    var preds=[]; try{preds=JSON.parse(localStorage.getItem('kyoteiPredictionsV1'))||[];}catch(e){}
+    var joined=[];
+    a.forEach(function(r){
+      var p=null;
+      preds.forEach(function(x){ if(x.date===r.date&&x.stadium===r.stadium&&x.race===r.race) p=x; });
+      if(p) joined.push([r,p]);
+    });
+    if(joined.length){
+      var honmei=0, fukusho3=0, tanHit=0, niHit=0, pukuHit=0;
+      joined.forEach(function(pair){
+        var r=pair[0], p=pair[1];
+        if(p.ranked && p.ranked[0]===r.first) honmei++;
+        var top3=(p.ranked||[]).slice(0,3).slice().sort(function(x,y){return x-y;}).join('-');
+        var res3=[r.first,r.second,r.third].slice().sort(function(x,y){return x-y;}).join('-');
+        if(top3===res3) fukusho3++;
+        var tk=p.tickets||{};
+        if((tk.sanrentan||[]).indexOf(r.first+'-'+r.second+'-'+r.third)>=0) tanHit++;
+        if((tk.nirentan||[]).indexOf(r.first+'-'+r.second)>=0) niHit++;
+        if((tk.sanpuku||[]).indexOf(res3)>=0) pukuHit++;
+      });
+      var N=joined.length;
+      function row(name,hit){ return '<tr><td style="text-align:left">'+name+'</td><td>'+hit+' / '+N+'</td><td>'+Math.round(hit/N*100)+'%</td></tr>'; }
+      $('predStatsArea').innerHTML='<table class="tally"><tr><th style="text-align:left">項目</th><th>的中</th><th>率</th></tr>'
+        +row('本命（◎）が1着',honmei)+row('予想の上位3艇がそのまま3着以内',fukusho3)
+        +row('おすすめ買い目：3連単',tanHit)+row('おすすめ買い目：2連単',niHit)+row('おすすめ買い目：3連複',pukuHit)+'</table>';
+    } else {
+      $('predStatsArea').innerHTML='<p class="note">まだ照合できる記録がありません。予想を見て、結果を記録すると、ここに出ます。</p>';
+    }
     // 一覧
     var sorted=a.slice().sort(function(x,y){ return (y.date+x.stadium).localeCompare(x.date+y.stadium) || y.race-x.race; });
     $('recList').innerHTML= sorted.length? sorted.map(function(r){
