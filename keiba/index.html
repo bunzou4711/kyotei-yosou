@@ -82,11 +82,17 @@
 <main>
   <h1>🏇 競馬予想</h1>
   <p style="margin:0 0 12px"><a href="../" style="display:inline-block;background:#0b6f9c;color:#fff;font-weight:700;font-size:1.05rem;padding:12px 20px;border-radius:10px;text-decoration:none">🚤 競艇予想へ</a></p>
-  <p class="lead">出走馬を入れるだけで、予想と買い目が出ます。</p>
+  <p class="lead">今日のレースを選ぶと、出走馬とオッズが自動で入って予想が出ます。</p>
+
+  <section class="card">
+    <h2><span class="step">0</span>今日のレース（JRA公式連動）</h2>
+    <div id="raceList"><p class="note">レースを読み込んでいます…</p></div>
+    <p class="note" id="raceNote"></p>
+  </section>
 
   <section class="card">
     <h2><span class="step">1</span>出走馬</h2>
-    <p class="note">馬番・馬名・オッズ・前走着順・騎手を入れてください。最大18頭です。今は見本の12頭が入っています。</p>
+    <p class="note">馬番・馬名・オッズ・前走着順・騎手です。直すこともできます。最大18頭です。</p>
     <div style="overflow-x:auto">
     <table id="horses">
       <thead><tr><th>馬番</th><th>馬名</th><th>オッズ</th><th>前走</th><th>騎手</th><th></th></tr></thead>
@@ -303,6 +309,31 @@ document.getElementById("record").addEventListener("click",()=>{
 });
 
 renderHorses(); renderYosou(); renderStats();
+
+fetch("races.json?d="+Date.now()).then(r=>r.json()).then(data=>{
+  const el=document.getElementById("raceList");
+  const today=new Date(); const iso=today.getFullYear()+"-"+String(today.getMonth()+1).padStart(2,"0")+"-"+String(today.getDate()).padStart(2,"0");
+  document.getElementById("raceNote").textContent =
+    (data.date===iso ? "今日" : data.date) + "のレースです。オッズは "+data.updated+" 時点（"+data.source+"）。発走前にJRA公式で最新オッズを確認してください。";
+  el.innerHTML=data.races.map((r,i)=>
+    `<div class="bet"><span><b>${esc(r.venue)} ${r.race}R ${esc(r.name)}</b><br><span class="note">${esc(r.time)}発走 ${esc(r.course)} ${r.horses.length}頭</span></span>
+     <span><button class="btn" data-race="${i}">このレース</button>
+     <a class="btn sub" href="${esc(r.url)}" target="_blank" rel="noopener" style="text-decoration:none">JRA公式</a></span></div>`
+  ).join("");
+  el.querySelectorAll("[data-race]").forEach(b=>b.addEventListener("click",()=>{
+    const r=data.races[+b.dataset.race];
+    horses=r.horses.map(h=>({num:h[0],name:h[1],odds:h[2],prev:h[3],jockey:h[4]}));
+    save(); renderHorses(); renderYosou();
+    document.getElementById("yosou").scrollIntoView({behavior:"smooth"});
+  }));
+  if(data.date===iso && data.races.length){
+    const r=data.races[0];
+    horses=r.horses.map(h=>({num:h[0],name:h[1],odds:h[2],prev:h[3],jockey:h[4]}));
+    save(); renderHorses(); renderYosou();
+  }
+}).catch(()=>{
+  document.getElementById("raceList").innerHTML='<p class="note">今日のレースが読み込めませんでした。手入力で使えます。</p>';
+});
 </script>
 </body>
 </html>
